@@ -281,6 +281,9 @@
     <string name="quickphrase_phrase">短语</string>
     <string name="reload_config">重载配置</string>
     <string name="input_method_options">输入法设置</string>
+    <string name="app_language">界面语言</string>
+    <string name="app_language_zh">简体中文</string>
+    <string name="app_language_en">English</string>
     <string name="theme">主题</string>
     <string name="key_ripple_effect">启用按键水波纹特效</string>
     <string name="key_border">启用按键边框</string>

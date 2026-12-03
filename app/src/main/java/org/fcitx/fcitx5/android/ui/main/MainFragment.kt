@@ -16,7 +16,10 @@ import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.getSystemService
+import androidx.core.os.ConfigurationCompat
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
@@ -64,6 +67,7 @@ class MainFragment : PaddingPreferenceFragment() {
 
     override fun onStart() {
         super.onStart()
+        refreshLanguageSummary()
         // Show any cached result immediately, then refresh in the background (throttled).
         checkUpdatePref?.let { refreshSummaryFromCache(it) }
         maybeAutoCheck()
@@ -217,8 +221,57 @@ class MainFragment : PaddingPreferenceFragment() {
                     R.drawable.ic_baseline_library_books_24,
                     SettingsRoute.UserManual
                 )
+                val languagePref = Preference(requireContext()).apply {
+                    setup(
+                        title = getString(R.string.app_language),
+                        icon = R.drawable.ic_baseline_language_24
+                    ) { showLanguagePicker() }
+                }
+                languagePreference = languagePref
+                addPreference(languagePref)
             }
         }
+    }
+
+    private var languagePreference: Preference? = null
+
+    /** Current app UI language. Empty app locales means "follow system". */
+    private fun currentLanguageTag(): String {
+        val appLocales = AppCompatDelegate.getApplicationLocales()
+        val systemLocales = ConfigurationCompat.getLocales(resources.configuration)
+        val locale = when {
+            !appLocales.isEmpty -> appLocales[0]
+            systemLocales != null && !systemLocales.isEmpty -> systemLocales[0]
+            else -> null
+        }
+        return locale?.language.orEmpty()
+    }
+
+    private fun languageLabel(tag: String): String = when {
+        tag.startsWith("zh") -> getString(R.string.app_language_zh)
+        else -> getString(R.string.app_language_en)
+    }
+
+    private fun refreshLanguageSummary() {
+        languagePreference?.summary = languageLabel(currentLanguageTag())
+    }
+
+    private fun showLanguagePicker() {
+        val tags = arrayOf("zh-CN", "en")
+        val labels = arrayOf(getString(R.string.app_language_zh), getString(R.string.app_language_en))
+        val current = currentLanguageTag()
+        var checked = if (current.startsWith("zh")) 0 else 1
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.app_language)
+            .setSingleChoiceItems(labels, checked) { _, which -> checked = which }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val tag = tags[checked]
+                if (tag != current) {
+                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+                }
+            }
+            .show()
     }
 
     // ============ Online update logic ============

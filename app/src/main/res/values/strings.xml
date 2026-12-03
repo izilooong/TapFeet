@@ -285,6 +285,9 @@
     <string name="quickphrase_phrase">Phrase</string>
     <string name="reload_config">Reload Config</string>
     <string name="input_method_options">Input Method Options</string>
+    <string name="app_language">Interface language</string>
+    <string name="app_language_zh">简体中文</string>
+    <string name="app_language_en">English</string>
     <string name="theme">Theme</string>
     <string name="key_ripple_effect">Enable key ripple effect</string>
     <string name="key_border">Enable key border</string>
