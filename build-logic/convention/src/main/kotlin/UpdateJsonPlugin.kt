@@ -9,6 +9,7 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
@@ -57,6 +58,7 @@ class UpdateJsonPlugin : Plugin<Project> {
             val file = target.file("update.json")
             updateJsonFile.set(file)
             outputFile.set(file)
+            changelogFile.set(target.rootProject.file("docs/更新内容.txt"))
         }
     }
 
@@ -76,6 +78,16 @@ class UpdateJsonPlugin : Plugin<Project> {
         /** The existing update.json to read preserved fields from (same file as the output). */
         @get:Internal
         abstract val updateJsonFile: RegularFileProperty
+
+        /**
+         * The release changelog (docs/更新内容.txt) — its content drives every output field via
+         * [buildVersionName] / [releaseNotesFromChangelog]. Declared as an INPUT so editing the
+         * changelog invalidates the up-to-date check: without this declaration the task read the
+         * file inside its action only, Gradle saw "no input changed" and silently skipped after
+         * every version bump (v1.0.22 release, 2026-12-31).
+         */
+        @get:InputFile
+        abstract val changelogFile: RegularFileProperty
 
         @get:OutputFile
         abstract val outputFile: RegularFileProperty
