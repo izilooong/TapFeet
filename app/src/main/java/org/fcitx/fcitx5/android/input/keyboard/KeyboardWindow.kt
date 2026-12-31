@@ -196,6 +196,18 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     /**
+     * Unregister the AppPrefs listeners added in [onCreateView]. Called from
+     * [InputView.onDetachedFromWindow] when this generation dies: without it the pref singletons
+     * pin this window — and every keyboard layout built inside it — across every InputView
+     * recreation, which is how old generations piled up into an OOM.
+     */
+    fun teardownPrefs() {
+        AppPrefs.getInstance().customKeyboard.keys.unregisterOnChangeListener(customKeyboardKeysListener)
+        AppPrefs.getInstance().customKeyboard.enabled.unregisterOnChangeListener(customKeyboardEnabledListener)
+        AppPrefs.getInstance().hardwareKeyboard.keyProfile.unregisterOnChangeListener(keyProfileListener)
+    }
+
+    /**
      * 构造自定义一行键盘并注入 service 侧的回调（虚拟 Shift 单击/双击/消费、caps latch 与
      * once 态广播）。[onCreateView] 的首帧预置与 [doSwitchLayout] 的按需重建共用同一份注入，
      * 避免两处 `.apply { ... }` 漂移（本项目最怕的静默失效之一）。

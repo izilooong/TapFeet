@@ -94,7 +94,22 @@ class TextKeyboard(
 
     init {
         updateLangSwitchKey(showLangSwitchKey.getValue())
+    }
+
+    /**
+     * Pref listener scoped to the attached period (same pattern as [BaseKeyboard]): constructor
+     * registration would pin every rebuilt TextKeyboard tree on the AppPrefs singleton forever.
+     */
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
         showLangSwitchKey.registerOnChangeListener(showLangSwitchKeyListener)
+        // re-sync after a detached period
+        updateLangSwitchKey(showLangSwitchKey.getValue())
+    }
+
+    override fun onDetachedFromWindow() {
+        showLangSwitchKey.unregisterOnChangeListener(showLangSwitchKeyListener)
+        super.onDetachedFromWindow()
     }
 
     private val textKeys: List<TextKeyView> by lazy {

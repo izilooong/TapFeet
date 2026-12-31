@@ -587,6 +587,9 @@ class InputView(
     /** Watchdog self-heal: force the horizontal candidate bar to re-render. */
     internal fun forceRefreshCandidateBar() = horizontalCandidate.forceRefresh()
 
+    /** Watchdog probe: is the horizontal candidate bar drawable? */
+    internal fun isCandidateBarVisible(): Boolean = horizontalCandidate.isBarVisible()
+
     /**
      * Keyboard fly-text selection: select the candidate with the given engine selection index,
      * reusing the full tap path ([selectCandidateAtVisiblePosition]) so the fly animation, paging
@@ -1478,6 +1481,16 @@ class InputView(
 
     override fun onDetachedFromWindow() {
         keyboardPrefs.unregisterOnChangeListener(onKeyboardSizeChangeListener)
+        hardwareKeyboardPrefs.keyProfile.unregisterOnChangeListener(onKeyProfileChanged)
+        navBarSpacePref.unregisterOnChangeListener(onNavBarSpaceChanged)
+        // Detach == this generation is dead (scope.clear() below already forbids re-attach).
+        // Every listener registered onto process-lifetime objects must be released HERE:
+        // DynamicScope.clear() fires no DependencyLeftEvent, so leaked registrations pin the
+        // whole old view tree forever — accumulated generations are what OOM'd InputView
+        // construction (v1.0.21 crash, 2026-12-28).
+        kawaiiBar.teardown()
+        keyboardWindow.teardownPrefs()
+        horizontalCandidate.teardown()
         // clear DynamicScope, implies that InputView should not be attached again after detached.
         scope.clear()
         super.onDetachedFromWindow()

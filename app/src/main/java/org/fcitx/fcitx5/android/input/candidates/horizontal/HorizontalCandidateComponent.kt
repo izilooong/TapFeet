@@ -184,6 +184,10 @@ class HorizontalCandidateComponent :
         renderCurrentPage()
     }
 
+    /** Whether the bar is drawable. The watchdog also treats an invisible bar as frozen —
+     * the overflow-fallback trap left the view INVISIBLE with fresh data and stale pixels. */
+    fun isBarVisible(): Boolean = view.visibility == View.VISIBLE
+
     /**
      * Slice size for backend fetches. Matches the bulk batch granularity used by the C++
      * frontend (`updateCandidatesBulk` caps the initial batch at 16), so a full slice back
@@ -592,15 +596,27 @@ class HorizontalCandidateComponent :
                                     else -> 1
                                 }
                                 if (nextSize < localPageSize) {
-                                    // 先藏住这一帧过宽的候选，避免「先画出 5/4 个、再回退成 3/2 个」
-                                    // 的闪一下；下一帧渲染到正确档位（3/2/1）后由下方稳定分支恢复可见。
+                                    // 5→3→2→1 overflow fallback. NEVER hide the view to avoid a
+                                    // one-frame flash: visibility was restored only from
+                                    // onLayoutCompleted, and if the re-render produced no layout
+                                    // (same adapter size/content) that callback never fired and
+                                    // the bar stayed INVISIBLE forever — the screen kept showing
+                                    // the LAST drawn candidates (a "frozen bar") while the data,
+                                    // the liveness signature and typing were all fine, so the
+                                    // watchdog saw nothing wrong. Render the smaller tier in
+                                    // place; a brief reflow of already-laid-out words is far
+                                    // cheaper than a permanently stuck bar.
                                     Timber.d(
                                         "CandSync: overflow fallback pageSize %d->%d",
                                         localPageSize, nextSize
                                     )
-                                    view.visibility = View.INVISIBLE
                                     applyLocalPageSize(nextSize)
-                                    view.post { renderCurrentPage() }
+                                    view.post {
+                                        renderCurrentPage()
+                                        // Belt-and-braces: never rely on another layout pass to
+                                        // undo a visibility change. The bar must stay drawable.
+                                        if (view.visibility != View.VISIBLE) view.visibility = View.VISIBLE
+                                    }
                                     return
                                 }
                             }
@@ -688,6 +704,16 @@ class HorizontalCandidateComponent :
         // is honoured on the very next candidate update — no flicker of the old layout first.
         adapter.displayMode = candidateArrangementModePref.getValue().toDisplayMode()
         candidateArrangementModePref.registerOnChangeListener(onCandidateArrangementModeChangeListener)
+    }
+
+    /**
+     * Release the AppPrefs listener registered in [onScopeSetupFinished]. Called from
+     * [org.fcitx.fcitx5.android.input.InputView.onDetachedFromWindow] when this generation dies —
+     * DynamicScope.clear() fires no DependencyLeftEvent, so without this the pref singleton keeps
+     * this component (and its whole view tree) alive across every InputView recreation.
+     */
+    fun teardown() {
+        candidateArrangementModePref.unregisterOnChangeListener(onCandidateArrangementModeChangeListener)
     }
 
     override fun onCandidateUpdate(data: FcitxEvent.CandidateListEvent.Data) {

@@ -220,6 +220,14 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     private val onShowVirtualKeyboardButtonChangeListener =
         ManagedPreference.OnChangeListener<Boolean> { _, _ -> applyKeyboardToggleButtonVisibility() }
 
+    /** 输入服务销毁时确保录音与识别器资源释放（[teardown] 会把它从 service 上摘下来）。 */
+    @Keep
+    private val voiceLifecycleObserver = object : DefaultLifecycleObserver {
+        override fun onDestroy(owner: LifecycleOwner) {
+            voiceInputController.destroy()
+        }
+    }
+
     /**
      * 按 [showVirtualKeyboardButton] 决定顶栏「虚拟键盘」切换按钮（idleUi / candidateUi 两处）
      * 是否常驻显示。默认关 → GONE（物理键盘为主、不需要它的用户顶栏更干净）；打开 → VISIBLE。
@@ -788,11 +796,24 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         // 初始按设置决定顶栏键盘切换按钮是否显示（默认关 → 隐藏）。
         applyKeyboardToggleButtonVisibility()
         // 输入服务销毁时确保录音与识别器资源释放
-        service.lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onDestroy(owner: LifecycleOwner) {
-                voiceInputController.destroy()
-            }
-        })
+        service.lifecycle.addObserver(voiceLifecycleObserver)
+    }
+
+    /**
+     * Release every registration made in [onScopeSetupFinished]. Called from
+     * [org.fcitx.fcitx5.android.input.InputView.onDetachedFromWindow] when this generation dies:
+     * without it, AppPrefs listeners + the ClipboardManager listener + the service lifecycle
+     * observer each pin this bar (and its whole ViewAnimator tree) across every InputView
+     * recreation — the slow leak that eventually OOM'd InputView construction.
+     */
+    fun teardown() {
+        ClipboardManager.removeOnUpdateListener(onClipboardUpdateListener)
+        clipboardSuggestion.unregisterOnChangeListener(onClipboardSuggestionUpdateListener)
+        clipboardItemTimeout.unregisterOnChangeListener(onClipboardTimeoutUpdateListener)
+        prefs.candidateBar.hideStatusBar.unregisterOnChangeListener(onHideStatusBarChangeListener)
+        prefs.candidateBar.showVirtualKeyboardButton
+            .unregisterOnChangeListener(onShowVirtualKeyboardButtonChangeListener)
+        service.lifecycle.removeObserver(voiceLifecycleObserver)
     }
 
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags) {

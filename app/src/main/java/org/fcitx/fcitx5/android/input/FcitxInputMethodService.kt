@@ -842,9 +842,12 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         val prev = prevCandidateSignature
         prevCandidateSignature = current
         if (prev == null) return // first event of a session: nothing to compare against yet
-        if (actual == current || actual == prev) {
-            // The bar processed the latest (or second-latest) event — it is alive. Tolerating
-            // `prev` absorbs one event of pipeline lag under burst typing.
+        // A fresh signature is not enough: the overflow fallback used to leave the view
+        // INVISIBLE while data kept advancing, so the screen stayed on the last drawn words.
+        // Treat an invisible bar as frozen regardless of signature freshness.
+        if ((actual == current || actual == prev) && iv.isCandidateBarVisible()) {
+            // The bar processed the latest (or second-latest) event and is drawable — alive.
+            // Tolerating `prev` absorbs one event of pipeline lag under burst typing.
             candidateBarStaleCount = 0
             return
         }

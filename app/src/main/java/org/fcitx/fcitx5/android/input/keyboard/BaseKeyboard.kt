@@ -141,7 +141,26 @@ abstract class BaseKeyboard(
                 centerHorizontally()
             })
         }
+    }
+
+    /**
+     * Pref listener is scoped to the ATTACHED period instead of the constructor: every keyboard
+     * layout instance registered itself on the process-lifetime AppPrefs singleton and never let
+     * go, so each layout switch / InputView recreation pinned one more full keyboard view tree
+     * forever (the slow leak behind the InputView-construction OOM). Register on attach,
+     * unregister on detach — symmetric by construction, no teardown wiring needed.
+     */
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
         spaceSwipeMoveCursor.registerOnChangeListener(spaceSwipeChangeListener)
+        // re-sync after a detached period: the pref may have flipped while we couldn't hear it
+        val swipe = spaceSwipeMoveCursor.getValue()
+        spaceKeys.forEach { it.swipeEnabled = swipe }
+    }
+
+    override fun onDetachedFromWindow() {
+        spaceSwipeMoveCursor.unregisterOnChangeListener(spaceSwipeChangeListener)
+        super.onDetachedFromWindow()
     }
 
     private fun createKeyView(def: KeyDef): KeyView {
